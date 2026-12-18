@@ -3,9 +3,12 @@
 > Браузерная игра «Поле Чудес» для корпоративов, вечеринок и мероприятий.  
 > Работает без сервера — откройте в браузере и играйте!
 
+[![E2E](https://github.com/yhtyyar/pole_chudes/actions/workflows/e2e.yml/badge.svg)](https://github.com/yhtyyar/pole_chudes/actions/workflows/e2e.yml)
 [![Deploy to GitHub Pages](https://github.com/yhtyyar/pole_chudes/actions/workflows/deploy.yml/badge.svg)](https://github.com/yhtyyar/pole_chudes/actions/workflows/deploy.yml)
 
 **🌐 [Играть онлайн](https://yhtyyar.github.io/pole_chudes/)**
+
+![Игровой экран: табло, слово, барабан, таймер и панель ведущего](docs/img/game.png)
 
 ---
 
@@ -110,17 +113,34 @@ npm run preview
 
 ## 🧪 Тестирование
 
+| Уровень | Инструмент | Кол-во | Что проверяет |
+|---------|-----------|--------|---------------|
+| Unit | Vitest + Testing Library | 385 | игровая логика, store, утилиты, компоненты |
+| E2E | Playwright | 137 тестов в 8 спеках | сценарии игры в реальном браузере |
+
+**E2E в CI** — workflow [`e2e.yml`](.github/workflows/e2e.yml) на каждый push и PR в `main`: `npm ci` → `npm run build` (unit + typecheck + сборка) → Playwright; HTML-отчёт сохраняется артефактом `playwright-report-<project>`. Проекты: `chromium` (все 137 тестов) и `mobile-chrome` (Pixel 5; спеки setup и UI/UX).
+
+**Архитектура E2E** (`field-of-wonders/e2e/`):
+
+```
+e2e/
+├── pages/      # Page Object Model: SetupPage, GamePage, FinalPage
+├── fixtures/   # test.extend(): POM-объекты и готовые состояния (freshSetup, playingGame, inputPhase)
+├── helpers/    # сборка состояния игры и инъекция в localStorage — без прокликивания Setup
+└── tests/      # 01-setup … 08-ui-ux: настройка, игровой цикл, сектора барабана, таймер,
+                # панель ведущего, переходы раундов, сохранение, UI/доступность
+```
+
+Тест-дизайн: классы эквивалентности и граничные значения (валидация слов), таблица решений (сектора барабана), переходы состояний (раунды, финал), error guessing (повреждённый `localStorage`). Селекторы — через `data-testid`.
+
 ```bash
-# Unit-тесты (Vitest) — 385 тестов
-npm test
-
-# Unit-тесты в watch-режиме
-npm run test:watch
-
-# E2E-тесты (Playwright)
-npm run test:e2e
-
-# Линтинг
+cd field-of-wonders
+npm test                                          # unit-тесты (Vitest)
+npx playwright install chromium                   # один раз
+npm run test:e2e                                  # все E2E, dev-сервер поднимется сам
+npx playwright test --project=chromium            # только десктоп
+BASE_URL=https://yhtyyar.github.io/pole_chudes npx playwright test   # против деплоя
+npm run test:e2e:report                           # открыть HTML-отчёт
 npm run lint
 ```
 
@@ -137,7 +157,7 @@ npm run lint
 | **Tailwind CSS 3** | Стили |
 | **Framer Motion 11** | Анимации |
 | **Vitest** | Unit-тесты (385 тестов) |
-| **Playwright** | E2E-тесты |
+| **Playwright** | E2E-тесты (137, POM + фикстуры) |
 | **Web Audio API** | Звуковые эффекты (без файлов) |
 | **canvas-confetti** | Конфетти на финальном экране |
 
