@@ -39,6 +39,9 @@ export default defineConfig({
     {
       name: 'mobile-chrome',
       use: { ...devices['Pixel 5'] },
+      // Drum/admin panels use a different (FAB) layout on phones, so only the
+      // responsive-friendly specs run here: setup form and UI/UX checks.
+      testMatch: /(01-setup|08-ui-ux)\.spec\.ts/,
     },
   ],
 
