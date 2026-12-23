@@ -18,11 +18,30 @@ export function loadState(): GameState | null {
   try {
     const serialized = localStorage.getItem(STORAGE_KEY);
     if (!serialized) return null;
-    return JSON.parse(serialized) as GameState;
+    const parsed: unknown = JSON.parse(serialized);
+    if (!isGameState(parsed)) {
+      console.error('Ignoring saved state with unexpected shape');
+      return null;
+    }
+    return parsed;
   } catch (e) {
     console.error('Failed to load state:', e);
     return null;
   }
+}
+
+/** Shape check for data read back from storage or a backup file. */
+export function isGameState(value: unknown): value is GameState {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Partial<GameState>;
+  return (
+    typeof v.config === 'object' && v.config !== null &&
+    Array.isArray(v.config.groups) && Array.isArray(v.config.rounds) &&
+    Array.isArray(v.players) &&
+    typeof v.board === 'object' && v.board !== null &&
+    typeof v.turn === 'object' && v.turn !== null &&
+    typeof v.gameStatus === 'string'
+  );
 }
 
 export function clearState(): void {
@@ -44,8 +63,8 @@ export function importState(file: File): Promise<GameState> {
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
-        const state = JSON.parse(e.target?.result as string) as GameState;
-        if (!state.config || !state.players || !state.board) {
+        const state: unknown = JSON.parse(e.target?.result as string);
+        if (!isGameState(state)) {
           reject(new Error('Неверный формат файла'));
           return;
         }

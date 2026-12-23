@@ -15,11 +15,12 @@ export function useHotkeys() {
     if (gameStatus !== 'playing') return;
 
     const handler = (e: KeyboardEvent) => {
-      // Don't fire when typing in an input
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) return;
+      // Don't fire when typing in an input. The letter/word inputs are focused
+      // for the whole input phase, so Escape (pause/resume) still works there.
+      const inField =
+        e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+      const inGameInput = inField && (e.target as HTMLElement).hasAttribute('data-game-input');
+      if (inField && !(inGameInput && e.code === 'Escape')) return;
 
       resumeAudio();
 
@@ -37,8 +38,9 @@ export function useHotkeys() {
           break;
         case 'Escape':
           e.preventDefault();
+          if (turn.phase !== 'input') break;
           if (turn.timerRunning) pauseTimer();
-          else if (!turn.timerRunning && turn.timer < 15) resumeTimer();
+          else resumeTimer();
           break;
         case 'KeyN':
           e.preventDefault();

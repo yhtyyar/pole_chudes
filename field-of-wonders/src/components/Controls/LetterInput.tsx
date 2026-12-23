@@ -67,6 +67,7 @@ export function LetterInput() {
           <div className="flex gap-2">
             <input
               data-testid="letter-input"
+              data-game-input
               ref={letterRef}
               type="text"
               maxLength={1}
@@ -111,6 +112,7 @@ export function LetterInput() {
           <div className="flex gap-2">
             <input
               data-testid="word-input"
+              data-game-input
               ref={wordRef}
               type="text"
               value={pendingWord}
