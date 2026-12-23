@@ -150,12 +150,19 @@ test.describe('Timer — inline controls (Timer component, input phase)', () => 
   test('Escape key pauses timer', async ({ page }) => {
     await page.goto('/');
     await injectGameState(page, makeTimerRunningState(14));
-    const game = new GamePage(page);
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(1500);
-    const value = await game.timerValue();
-    // Should have paused (not gone below 12 with 1.5s elapsed)
-    expect(value).toBeGreaterThan(12);
+    // Paused: the inline control switches from "Pause" to "Resume"
+    await expect(page.getByRole('button', { name: '▶ Продолжить' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '⏸ Пауза' })).toHaveCount(0);
+  });
+
+  test('Escape resumes a timer paused at the full 20 seconds', async ({ page }) => {
+    await page.goto('/');
+    await injectGameState(page, makeTimerPausedState(20));
+    const game = new GamePage(page);
+    await expect(game.timerDisplay).toHaveText('20');
+    await page.keyboard.press('Escape');
+    await expect.poll(() => game.timerValue(), { timeout: 5_000 }).toBeLessThan(20);
   });
 });
 

@@ -174,6 +174,22 @@ const DEFAULT_STATE: GameState = {
 
 type StoreState = GameState & GameActions;
 
+// Only one automatic turn change may be pending; any manual change cancels it.
+let pendingNextPlayer: ReturnType<typeof setTimeout> | null = null;
+
+function cancelPendingNextPlayer(): void {
+  if (pendingNextPlayer !== null) clearTimeout(pendingNextPlayer);
+  pendingNextPlayer = null;
+}
+
+function scheduleNextPlayer(get: () => StoreState, delayMs: number): void {
+  cancelPendingNextPlayer();
+  pendingNextPlayer = setTimeout(() => {
+    pendingNextPlayer = null;
+    get().nextPlayer();
+  }, delayMs);
+}
+
 export const useGameStore = create<StoreState>((set, get) => ({
   ...DEFAULT_STATE,
 
@@ -288,6 +304,7 @@ export const useGameStore = create<StoreState>((set, get) => ({
   },
 
   resetGame() {
+    cancelPendingNextPlayer();
     logEvent('GAME', 'Игра сброшена');
     stopBgMusic();
     clearState();
@@ -331,7 +348,7 @@ export const useGameStore = create<StoreState>((set, get) => ({
         };
       });
       // Auto-advance after 2s
-      setTimeout(() => get().nextPlayer(), 2000);
+      scheduleNextPlayer(get, 2000);
     } else if (sector.type === 'prize') {
       if (!muted) sounds.prize(volume);
       set((s) => ({
@@ -393,7 +410,7 @@ export const useGameStore = create<StoreState>((set, get) => ({
       set((s) => ({
         turn: { ...s.turn, phase: 'result', timerRunning: false, pendingLetter: '', lastWrongLetter: letter },
       }));
-      setTimeout(() => get().nextPlayer(), 1500);
+      scheduleNextPlayer(get, 1500);
       saveState(get());
       return;
     }
@@ -525,7 +542,7 @@ export const useGameStore = create<StoreState>((set, get) => ({
         turn: { ...s.turn, phase: 'result', timerRunning: false },
       };
     });
-    setTimeout(() => get().nextPlayer(), 1500);
+    scheduleNextPlayer(get, 1500);
     saveState(get());
   },
 
@@ -543,7 +560,7 @@ export const useGameStore = create<StoreState>((set, get) => ({
       set((s) => ({
         turn: { ...s.turn, phase: 'result', timerRunning: false, pendingLetter: '' },
       }));
-      setTimeout(() => get().nextPlayer(), 1500);
+      scheduleNextPlayer(get, 1500);
       saveState(get());
       return;
     }
@@ -597,6 +614,7 @@ export const useGameStore = create<StoreState>((set, get) => ({
   },
 
   nextPlayer() {
+    cancelPendingNextPlayer();
     const { currentRound, config } = get();
     const isFinal = config.rounds[currentRound]?.isFinal;
     set((s) => {
@@ -615,6 +633,7 @@ export const useGameStore = create<StoreState>((set, get) => ({
   },
 
   previousPlayer() {
+    cancelPendingNextPlayer();
     const { currentRound, config } = get();
     const isFinal = config.rounds[currentRound]?.isFinal;
     set((s) => {
@@ -731,7 +750,7 @@ export const useGameStore = create<StoreState>((set, get) => ({
       set((s) => ({
         turn: { ...s.turn, timer: 0, timerRunning: false, phase: 'result' },
       }));
-      setTimeout(() => get().nextPlayer(), 2000);
+      scheduleNextPlayer(get, 2000);
       saveState(get());
       return;
     }

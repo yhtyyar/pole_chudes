@@ -135,6 +135,15 @@ test.describe('Error Guessing — corrupt state', () => {
     await expect(page.getByTestId('setup-page')).toBeVisible({ timeout: 10_000 });
   });
 
+  for (const [name, raw] of [['empty object', '{}'], ['JSON array', '[]']]) {
+    test(`valid JSON with wrong shape (${name}) shows setup page, not a blank screen`, async ({ page }) => {
+      await page.goto('/');
+      await page.evaluate((value) => localStorage.setItem('pole_chudes_state', value), raw);
+      await page.reload();
+      await expect(page.getByTestId('setup-page')).toBeVisible({ timeout: 10_000 });
+    });
+  }
+
   test('missing optional fields in state load gracefully', async ({ page }) => {
     // Test backward-compat: state missing bgMusicVolume and playerNames (added in later versions)
     await page.goto('/');
