@@ -5,7 +5,7 @@
  *  - State Transition: playing → roundComplete → nextRound / final / gameComplete
  *  - Use Case Testing: multi-round game progression, final round flow
  */
-import { test, expect, injectGameState, makePlayingState, makeRoundCompleteState, makeGameCompleteState } from '../fixtures/index';
+import { test, expect, injectGameState, makeRoundCompleteState, makeGameCompleteState } from '../fixtures/index';
 import { GamePage } from '../pages/GamePage';
 import { FinalPage } from '../pages/FinalPage';
 

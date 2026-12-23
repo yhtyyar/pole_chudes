@@ -11,7 +11,7 @@ import { AdminControls } from '../components/Controls/AdminControls';
 import { useTimer } from '../hooks/useTimer';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { resumeAudio } from '../utils/sounds';
-import { useTheme } from '../context/ThemeContext';
+import { useTheme } from '../context/useTheme';
 import { downloadLog, saveLogToFile } from '../utils/gameLogger';
 
 export function Game() {

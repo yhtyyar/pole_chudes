@@ -9,7 +9,6 @@
  */
 import { test, expect } from '../fixtures/index';
 import { SetupPage } from '../pages/SetupPage';
-import { resetToSetup } from '../helpers/gameHelpers';
 
 test.describe('Setup page — initial state', () => {
   test.beforeEach(async ({ page }) => {

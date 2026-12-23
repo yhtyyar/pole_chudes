@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { useGameStore } from '../stores/gameStore';
 import { validateCyrillicWord, validateQuestion, validateGroupName } from '../utils/validators';
-import { useTheme } from '../context/ThemeContext';
+import { useTheme } from '../context/useTheme';
 import { loadKnownPlayers, searchKnownPlayers } from '../utils/knownPlayers';
 import type { SetupForm, KnownPlayer } from '../types';
 import {

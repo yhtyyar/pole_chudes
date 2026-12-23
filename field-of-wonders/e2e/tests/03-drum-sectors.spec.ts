@@ -14,25 +14,6 @@
 import { test, expect, injectGameState, makePlayingState, makeInputPhaseState } from '../fixtures/index';
 import { GamePage } from '../pages/GamePage';
 
-/** Build a state with drumSpinning=true so we can call finishDrumSpin */
-function makeSpinningState(overrides: Record<string, unknown> = {}): string {
-  return makePlayingState({
-    turn: {
-      currentPlayerIndex: 0,
-      timer: 20,
-      timerRunning: false,
-      sector: null,
-      drumSpinning: true,
-      phase: 'spin',
-      pendingLetter: '',
-      extraTurn: false,
-      bankAmount: 0,
-      lastWrongLetter: '',
-      ...overrides,
-    },
-  });
-}
-
 test.describe('Drum sectors — Decision Table', () => {
   /**
    * Decision table for sector → expected UI outcome:
