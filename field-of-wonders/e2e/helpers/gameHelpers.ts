@@ -136,22 +136,3 @@ export async function injectGameState(page: Page, stateJson: string) {
   // Wait for the app to render (either game or setup page)
   await page.waitForSelector('[data-testid="setup-page"],[data-testid="board"],[data-testid="final-page"]', { timeout: 10_000 });
 }
-
-/** Clear all localStorage and reload to a clean Setup screen */
-export async function resetToSetup(page: Page) {
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
-  await page.waitForSelector('[data-testid="setup-page"]', { timeout: 10_000 });
-}
-
-/** Navigate to the app and inject a playing state in one step */
-export async function gotoPlayingGame(page: Page, stateJson?: string) {
-  await page.goto('/');
-  await injectGameState(page, stateJson ?? makePlayingState());
-}
-
-/** Navigate and inject input-phase state */
-export async function gotoInputPhase(page: Page, word = 'СЛОВО', sectorValue = 200) {
-  await page.goto('/');
-  await injectGameState(page, makeInputPhaseState(word, sectorValue));
-}

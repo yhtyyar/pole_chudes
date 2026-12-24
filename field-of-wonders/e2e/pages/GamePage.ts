@@ -2,13 +2,16 @@ import { type Page, type Locator } from '@playwright/test';
 
 /**
  * Page Object Model for the Game page.
- * Covers board, drum, timer, letter input, admin controls, and modals.
+ * Role locators where the control has a stable accessible name,
+ * data-testid where it has none or the name changes with state.
  */
 export class GamePage {
   readonly page: Page;
 
   // Board
   readonly board: Locator;
+  readonly cells: Locator;
+  readonly revealedCells: Locator;
 
   // Drum
   readonly spinDrumBtn: Locator;
@@ -17,58 +20,94 @@ export class GamePage {
   // Letter input
   readonly letterInput: Locator;
   readonly submitLetterBtn: Locator;
+  readonly wordModeBtn: Locator;
   readonly wordInput: Locator;
   readonly submitWordBtn: Locator;
 
+  // Players
+  readonly currentPlayer: Locator;
+  readonly playerScores: Locator;
+
   // Timer
   readonly timerDisplay: Locator;
+  readonly inlinePauseBtn: Locator;
+  readonly inlineResumeBtn: Locator;
 
-  // Admin controls
+  // Admin panel
+  readonly adminPanelToggle: Locator;
   readonly nextPlayerBtn: Locator;
   readonly prevPlayerBtn: Locator;
   readonly forceBankruptBtn: Locator;
   readonly markWinnerBtn: Locator;
   readonly revealLetterInput: Locator;
   readonly revealLetterBtn: Locator;
+  readonly startTimerBtn: Locator;
+  readonly pauseTimerBtn: Locator;
+  readonly resumeTimerBtn: Locator;
+  readonly resetTimerBtn: Locator;
+  readonly extendTimerBtn: Locator;
 
-  // Header buttons
+  // Header
+  readonly muteBtn: Locator;
   readonly resetGameBtn: Locator;
+
+  // Question
+  readonly hideQuestionBtn: Locator;
+  readonly showQuestionBtn: Locator;
 
   // Modals
   readonly confirmResetBtn: Locator;
-  readonly confirmRestartBtn: Locator;
   readonly roundCompleteOverlay: Locator;
   readonly nextRoundBtn: Locator;
   readonly startFinalBtn: Locator;
 
   constructor(page: Page) {
     this.page = page;
+    const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
 
     this.board         = page.getByTestId('board');
-    this.spinDrumBtn   = page.getByTestId('spin-drum-btn');
-    this.drumResult    = page.getByTestId('drum-result');
+    this.cells         = this.board.locator('[data-testid^="board-cell-"]');
+    this.revealedCells = this.board.locator('[data-testid^="board-cell-"][data-revealed="true"]');
+
+    this.spinDrumBtn = page.getByTestId('spin-drum-btn'); // name changes while spinning
+    this.drumResult  = page.getByTestId('drum-result');
 
     this.letterInput     = page.getByTestId('letter-input');
-    this.submitLetterBtn = page.getByTestId('submit-letter-btn');
+    this.submitLetterBtn = button('Назвать');
+    this.wordModeBtn     = button('Всё слово');
     this.wordInput       = page.getByTestId('word-input');
     this.submitWordBtn   = page.getByTestId('submit-word-btn');
 
-    this.timerDisplay = page.getByTestId('timer-display');
+    this.currentPlayer = page.getByTestId('current-player');
+    this.playerScores  = page.getByTestId('player-score');
 
-    this.nextPlayerBtn    = page.getByTestId('next-player-btn');
-    this.prevPlayerBtn    = page.getByTestId('prev-player-btn');
-    this.forceBankruptBtn = page.getByTestId('force-bankrupt-btn');
-    this.markWinnerBtn    = page.getByTestId('mark-winner-btn');
+    this.timerDisplay    = page.getByTestId('timer-display');
+    this.inlinePauseBtn  = button('⏸ Пауза');
+    this.inlineResumeBtn = button('▶ Продолжить');
+
+    this.adminPanelToggle  = button('Панель ведущего');
+    this.nextPlayerBtn     = button('Следующий');
+    this.prevPlayerBtn     = button('Предыдущий');
+    this.forceBankruptBtn  = button('Банкрот');
+    this.markWinnerBtn     = button('Победитель');
     this.revealLetterInput = page.getByTestId('reveal-letter-input');
-    this.revealLetterBtn   = page.getByTestId('reveal-letter-btn');
+    this.revealLetterBtn   = button('Открыть букву');
+    this.startTimerBtn     = button('Запустить');
+    this.pauseTimerBtn     = button('Пауза');
+    this.resumeTimerBtn    = button('Продолжить');
+    this.resetTimerBtn     = button('Сбросить таймер до 20 секунд');
+    this.extendTimerBtn    = page.getByTitle('Добавить 10 секунд к таймеру'); // the Timer widget has its own «+10с»
 
-    this.resetGameBtn   = page.getByTestId('reset-game-btn');
+    this.muteBtn      = button(/^(Выключить|Включить) звук$/);
+    this.resetGameBtn = button('Сбросить игру');
 
-    this.confirmResetBtn   = page.getByTestId('confirm-reset-btn');
-    this.confirmRestartBtn = page.getByTestId('confirm-restart-btn');
+    this.hideQuestionBtn = button(/Скрыть$/);
+    this.showQuestionBtn = button(/Показать$/);
+
+    this.confirmResetBtn      = page.getByTestId('confirm-reset-btn');
     this.roundCompleteOverlay = page.getByTestId('round-complete-overlay');
-    this.nextRoundBtn  = page.getByTestId('next-round-btn');
-    this.startFinalBtn = page.getByTestId('start-final-btn');
+    this.nextRoundBtn         = page.getByTestId('next-round-btn');
+    this.startFinalBtn        = page.getByTestId('start-final-btn');
   }
 
   /** Board cell at position i (0-indexed) */
@@ -76,66 +115,18 @@ export class GamePage {
     return this.page.getByTestId(`board-cell-${i}`);
   }
 
-  /** Returns true when cell at index i is revealed */
-  async isCellRevealed(i: number): Promise<boolean> {
-    const revealed = await this.boardCell(i).getAttribute('data-revealed');
-    return revealed === 'true';
+  /** Header score card of the i-th player in the current round */
+  playerCard(i: number): Locator {
+    return this.page.getByTestId(`player-card-${i}`);
   }
 
-  /** Count of revealed cells on the board */
-  async revealedCount(): Promise<number> {
-    const cells = await this.board.locator('[data-testid^="board-cell-"]').all();
-    let count = 0;
-    for (const cell of cells) {
-      if ((await cell.getAttribute('data-revealed')) === 'true') count++;
-    }
-    return count;
-  }
-
-  /** Total cell count = word length */
-  async totalCells(): Promise<number> {
-    return this.board.locator('[data-testid^="board-cell-"]').count();
-  }
-
-  /**
-   * Spin the drum and wait for it to stop.
-   * Returns 'input' when a points/extra/bank/double/prize sector was landed,
-   * or 'spin' when bankrupt auto-advance has completed.
-   */
-  async spinAndWait(timeoutMs = 12000): Promise<'input' | 'spin'> {
-    await this.spinDrumBtn.click();
-    // Step 1: wait for spin to START (React re-renders → button disabled)
-    // Without this, the next waitForFunction might poll before React updates the DOM
-    await this.page.waitForFunction(
-      () => {
-        const spinBtn = document.querySelector('[data-testid="spin-drum-btn"]') as HTMLButtonElement | null;
-        return spinBtn !== null && spinBtn.disabled;
-      },
-      { timeout: 3000 }
-    );
-    // Step 2: wait for spin to END (letter input appears OR spin button re-enables)
-    // Drum animation: ~3.2s spin + ~1.8s fullscreen close + optional ~2s bankrupt delay
-    await this.page.waitForFunction(
-      () => {
-        const spinBtn = document.querySelector('[data-testid="spin-drum-btn"]') as HTMLButtonElement | null;
-        const letterInput = document.querySelector('[data-testid="letter-input"]');
-        return letterInput !== null || (spinBtn !== null && !spinBtn.disabled);
-      },
-      { timeout: timeoutMs }
-    );
-    const letterVisible = await this.letterInput.count() > 0;
-    return letterVisible ? 'input' : 'spin';
-  }
-
-  /** Type a letter and click submit */
   async submitLetter(letter: string) {
     await this.letterInput.fill(letter);
     await this.submitLetterBtn.click();
   }
 
-  /** Switch to word mode and submit a full word */
   async submitWord(word: string) {
-    await this.page.getByText('Всё слово').click();
+    await this.wordModeBtn.click();
     await this.wordInput.fill(word);
     await this.submitWordBtn.click();
   }
@@ -146,42 +137,17 @@ export class GamePage {
     await this.revealLetterBtn.click();
   }
 
-  /** Force bankrupt via admin panel and wait for player rotation */
-  async forceBankrupt() {
-    await this.forceBankruptBtn.click();
+  /**
+   * Spin the real drum with a predetermined outcome: the app picks the sector
+   * with Math.random(), so it is pinned to `random` before the click.
+   */
+  async spinTo(random: number) {
+    await this.page.evaluate((value) => { Math.random = () => value; }, random);
+    await this.spinDrumBtn.click();
   }
 
-  /** Click next player in admin panel */
-  async nextPlayer() {
-    await this.nextPlayerBtn.click();
-  }
-
-  /** Click mark winner in admin panel */
-  async markWinner() {
-    await this.markWinnerBtn.click();
-  }
-
-  /** Read timer value from display */
-  async timerValue(): Promise<number> {
-    const text = await this.timerDisplay.textContent();
-    return parseInt(text ?? '0', 10);
-  }
-
-  /** Click reset game → confirm */
   async resetGame() {
     await this.resetGameBtn.click();
-    await this.confirmResetBtn.waitFor({ state: 'visible' });
     await this.confirmResetBtn.click();
-  }
-
-  /**
-   * Fast path: sets the game state via localStorage to the given partial state
-   * and reloads. Useful to skip setup for specific game-state tests.
-   */
-  async loadStateFromLocalStorage(stateJson: string) {
-    await this.page.evaluate((json) => {
-      localStorage.setItem('pole_chudes_state', json);
-    }, stateJson);
-    await this.page.reload();
   }
 }

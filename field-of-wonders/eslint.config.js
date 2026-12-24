@@ -23,6 +23,10 @@ export default defineConfig([
   {
     // Playwright fixtures take a `use` callback, which the rule mistakes for React's `use` hook.
     files: ['e2e/**/*.ts'],
-    rules: { 'react-hooks/rules-of-hooks': 'off' },
+    rules: {
+      'react-hooks/rules-of-hooks': 'off',
+      // `{ frozenClock: _ }` sets a fixture up without using its value.
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+    },
   },
 ])
