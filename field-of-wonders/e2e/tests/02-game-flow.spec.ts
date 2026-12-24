@@ -139,7 +139,9 @@ test.describe('Game flow — round complete', () => {
 test.describe('Game flow — reset game', () => {
   test('clicking reset → confirm clears game state and shows setup', async ({ playingGame, setupPage, page }) => {
     await playingGame.resetGame();
-    await expect(setupPage.root).toBeVisible();
+    // Regression: the faded-out game page used to stay mounted above the setup form
+    await expect(playingGame.board).toHaveCount(0);
+    await expect(setupPage.root).toBeInViewport();
     await expect.poll(() => page.evaluate(() => localStorage.getItem('pole_chudes_state'))).toBeNull();
   });
 });

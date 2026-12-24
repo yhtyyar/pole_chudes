@@ -78,8 +78,9 @@ test.describe('Restore from localStorage', () => {
 });
 
 test.describe('Reset game clears localStorage', () => {
-  test('reset clears localStorage game state', async ({ playingGame, page }) => {
+  test('reset clears localStorage game state', async ({ playingGame, setupPage, page }) => {
     await playingGame.resetGame();
+    await expect(setupPage.root).toBeInViewport();
     await expect(playingGame.board).toHaveCount(0);
     await expect.poll(() => readState(page)).toBeNull();
   });
