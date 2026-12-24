@@ -3,9 +3,10 @@ import { defineConfig, devices } from '@playwright/test';
 /**
  * Playwright E2E configuration for «Поле Чудес».
  *
- * Run against local dev server by default.
- * Set BASE_URL env var to test a deployed build, e.g.:
- *   BASE_URL=https://yhtyyar.github.io/pole_chudes npx playwright test
+ * By default the production build is served with `vite preview`: that is what gets deployed.
+ * (On the dev server React StrictMode double-mounts effects and the drum animation never ends.)
+ * Set BASE_URL (with the trailing slash) to test a deployed build, e.g.:
+ *   BASE_URL=https://yhtyyar.github.io/pole_chudes/ npx playwright test
  */
 export default defineConfig({
   testDir: './e2e/tests',
@@ -19,7 +20,7 @@ export default defineConfig({
   ],
 
   use: {
-    baseURL: process.env.BASE_URL ?? 'http://localhost:5173',
+    baseURL: process.env.BASE_URL ?? 'http://localhost:4173/pole_chudes/',
     /* Collect trace on first retry */
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
@@ -45,12 +46,12 @@ export default defineConfig({
     },
   ],
 
-  /* Start Vite dev server automatically when running locally */
+  /* Build and serve the app automatically when running locally */
   webServer: process.env.BASE_URL
     ? undefined
     : {
-        command: 'npm run dev',
-        url: 'http://localhost:5173',
+        command: 'npx vite build && npx vite preview --port 4173 --strictPort',
+        url: 'http://localhost:4173/pole_chudes/',
         reuseExistingServer: !process.env.CI,
         timeout: 60_000,
       },

@@ -1,13 +1,5 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-
-type Theme = 'dark' | 'light';
-
-interface ThemeCtx {
-  theme: Theme;
-  toggle: () => void;
-}
-
-const Ctx = createContext<ThemeCtx>({ theme: 'dark', toggle: () => {} });
+import { useEffect, useState } from 'react';
+import { ThemeContext, type Theme } from './useTheme';
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
@@ -22,7 +14,5 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const toggle = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
 
-  return <Ctx.Provider value={{ theme, toggle }}>{children}</Ctx.Provider>;
+  return <ThemeContext.Provider value={{ theme, toggle }}>{children}</ThemeContext.Provider>;
 }
-
-export const useTheme = () => useContext(Ctx);

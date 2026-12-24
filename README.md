@@ -2,6 +2,8 @@
 
 > Браузерная игра «Поле Чудес» для корпоративов, вечеринок и мероприятий.  
 > Работает без сервера — откройте в браузере и играйте!
+>
+> Неофициальный фан-проект: не связан с телешоу и его правообладателями.
 
 [![E2E](https://github.com/yhtyyar/pole_chudes/actions/workflows/e2e.yml/badge.svg)](https://github.com/yhtyyar/pole_chudes/actions/workflows/e2e.yml)
 [![Deploy to GitHub Pages](https://github.com/yhtyyar/pole_chudes/actions/workflows/deploy.yml/badge.svg)](https://github.com/yhtyyar/pole_chudes/actions/workflows/deploy.yml)
@@ -11,6 +13,72 @@
 ![Игровой экран: табло, слово, барабан, таймер и панель ведущего](docs/img/game.png)
 
 ---
+
+## Test automation
+
+**Pole Chudes** is a browser word-guessing party game (React + TypeScript, no backend). This repository is also a portfolio piece: the focus is the test suite around the game.
+
+> Unofficial fan project. Not affiliated with, endorsed by or connected to the TV show or its rights holders.
+
+| Level | Tool | Size | Scope |
+|---|---|---|---|
+| Unit | Vitest | 395 tests | game logic, Zustand store, utilities, the hotkeys hook (no component render tests) |
+| E2E | Playwright | 136 tests in 8 specs | user scenarios in a real browser |
+
+E2E runs in two projects: `chromium` (all 136 tests) and `mobile-chrome` (Pixel 5; the setup and UI/UX specs, 49 tests), 185 runs in total.
+
+### What is tested
+
+Game setup and input validation, the spin → letter → score loop for each kind of drum sector, the turn timer, the host's admin panel and hotkeys, round and final transitions, persistence in `localStorage` (including corrupted and outdated saves), theme, sound toggle, question panel and basic accessibility.
+
+Not covered: config import/export, the leaderboard, actual sound output and gameplay through the mobile floating drum button.
+
+### Techniques
+
+- **Test design:** equivalence partitioning and boundary values (word length, group count), decision table (drum sector → score), state transitions (turn and round flow), error guessing (broken saves).
+- **Real randomness made deterministic:** the drum test pins `Math.random()` and then drives the real button, animation and store.
+- **Controlled time:** timer and auto-advance tests use `page.clock`, so values are exact and there are no fixed sleeps (`waitForTimeout`) in the suite.
+- **State injection:** tests that need a game in progress write it to `localStorage` instead of clicking through the setup form.
+- **Page Object Model and custom fixtures:** `loadGame`, `playingGame`, `inputPhase`, `frozenClock`, `consoleErrors`.
+- **Locators:** role and accessible name where the control has a stable one, `data-testid` otherwise.
+
+```
+field-of-wonders/e2e/
+├── fixtures/   # test.extend(): page objects, preloaded game states, fake clock, console errors
+├── pages/      # SetupPage, GamePage, FinalPage
+├── helpers/    # game-state builders and localStorage injection
+└── tests/      # 01-setup … 08-ui-ux
+```
+
+### Bugs covered by regression tests
+
+- `Esc` paused the timer but could not resume it.
+- A save with valid JSON but the wrong shape (`{}`) left a blank screen.
+- Pressing "next player" during the automatic turn change skipped a player.
+- After "reset game" the faded-out game page stayed on top, so the screen looked blank.
+
+**Known issue:** on the dev server (`npm run dev`, React StrictMode) the drum animation never finishes. The production build is not affected, which is why E2E runs against `vite preview`.
+
+### Run it
+
+```bash
+cd field-of-wonders
+npm ci
+npm test                          # unit tests
+npm run lint
+npx playwright install chromium   # once
+npm run test:e2e                  # both projects; builds the app and serves it with vite preview
+npm run test:e2e:report           # open the HTML report
+BASE_URL=https://yhtyyar.github.io/pole_chudes/ npx playwright test   # against the deployed site
+```
+
+### CI
+
+[`e2e.yml`](.github/workflows/e2e.yml) runs on every push and pull request to `main`: a lint job, then for each Playwright project `npm ci` → `npm run build` (unit tests, type check, bundle) → E2E. The HTML report is kept as an artifact for 14 days. [`deploy.yml`](.github/workflows/deploy.yml) publishes to GitHub Pages only after that workflow has passed for a push to `main`, and builds the tested commit.
+
+---
+
+## Об игре (на русском)
 
 ## 📖 Описание
 
@@ -107,42 +175,13 @@ npm run preview
 Собранные файлы находятся в папке `dist/`. Их можно разместить на любом статическом хостинге (GitHub Pages, Netlify, Vercel и т.д.).
 
 ### GitHub Pages
-Проект автоматически деплоится на GitHub Pages при пуше в `main`. CI/CD настроен через GitHub Actions (`.github/workflows/deploy.yml`).
+Проект автоматически деплоится на GitHub Pages после того, как тесты E2E прошли для пуша в `main` (`.github/workflows/deploy.yml`).
 
 ---
 
 ## 🧪 Тестирование
 
-| Уровень | Инструмент | Кол-во | Что проверяет |
-|---------|-----------|--------|---------------|
-| Unit | Vitest + Testing Library | 385 | игровая логика, store, утилиты, компоненты |
-| E2E | Playwright | 137 тестов в 8 спеках | сценарии игры в реальном браузере |
-
-**E2E в CI** — workflow [`e2e.yml`](.github/workflows/e2e.yml) на каждый push и PR в `main`: `npm ci` → `npm run build` (unit + typecheck + сборка) → Playwright; HTML-отчёт сохраняется артефактом `playwright-report-<project>`. Проекты: `chromium` (все 137 тестов) и `mobile-chrome` (Pixel 5; спеки setup и UI/UX).
-
-**Архитектура E2E** (`field-of-wonders/e2e/`):
-
-```
-e2e/
-├── pages/      # Page Object Model: SetupPage, GamePage, FinalPage
-├── fixtures/   # test.extend(): POM-объекты и готовые состояния (freshSetup, playingGame, inputPhase)
-├── helpers/    # сборка состояния игры и инъекция в localStorage — без прокликивания Setup
-└── tests/      # 01-setup … 08-ui-ux: настройка, игровой цикл, сектора барабана, таймер,
-                # панель ведущего, переходы раундов, сохранение, UI/доступность
-```
-
-Тест-дизайн: классы эквивалентности и граничные значения (валидация слов), таблица решений (сектора барабана), переходы состояний (раунды, финал), error guessing (повреждённый `localStorage`). Селекторы — через `data-testid`.
-
-```bash
-cd field-of-wonders
-npm test                                          # unit-тесты (Vitest)
-npx playwright install chromium                   # один раз
-npm run test:e2e                                  # все E2E, dev-сервер поднимется сам
-npx playwright test --project=chromium            # только десктоп
-BASE_URL=https://yhtyyar.github.io/pole_chudes npx playwright test   # против деплоя
-npm run test:e2e:report                           # открыть HTML-отчёт
-npm run lint
-```
+395 unit-тестов (Vitest) и 136 E2E-тестов (Playwright). Подробности, запуск и CI — в разделе [Test automation](#test-automation).
 
 ---
 
@@ -156,8 +195,8 @@ npm run lint
 | **Vite 8** | Сборщик |
 | **Tailwind CSS 3** | Стили |
 | **Framer Motion 11** | Анимации |
-| **Vitest** | Unit-тесты (385 тестов) |
-| **Playwright** | E2E-тесты (137, POM + фикстуры) |
+| **Vitest** | Unit-тесты (395 тестов) |
+| **Playwright** | E2E-тесты (136, POM + фикстуры) |
 | **Web Audio API** | Звуковые эффекты (без файлов) |
 | **canvas-confetti** | Конфетти на финальном экране |
 

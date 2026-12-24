@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useGameStore } from './stores/gameStore';
 import { Setup } from './pages/Setup';
 import { Game } from './pages/Game';
@@ -38,42 +38,38 @@ function App() {
       {/* Global rules modal */}
       <RulesModal open={rulesOpen} onClose={closeRules} />
 
-      {/* Page transitions — mode='sync' prevents blank flash between pages */}
-      <AnimatePresence mode="sync">
-        {gameStatus === 'setup' && (
-          <motion.div
-            key="setup"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <Setup />
-          </motion.div>
-        )}
-        {(gameStatus === 'playing' || gameStatus === 'roundComplete' || gameStatus === 'final') && (
-          <motion.div
-            key="game"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <Game />
-          </motion.div>
-        )}
-        {gameStatus === 'gameComplete' && (
-          <motion.div
-            key="final"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <Final />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Fade-in only: with exit animations (AnimatePresence) the leaving Game page
+          never unmounted and covered the next page with a blank screen. */}
+      {gameStatus === 'setup' && (
+        <motion.div
+          key="setup"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.2 }}
+        >
+          <Setup />
+        </motion.div>
+      )}
+      {(gameStatus === 'playing' || gameStatus === 'roundComplete' || gameStatus === 'final') && (
+        <motion.div
+          key="game"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.2 }}
+        >
+          <Game />
+        </motion.div>
+      )}
+      {gameStatus === 'gameComplete' && (
+        <motion.div
+          key="final"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.2 }}
+        >
+          <Final />
+        </motion.div>
+      )}
     </>
   );
 }

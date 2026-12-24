@@ -851,7 +851,6 @@ export const useGameStore = create<StoreState>((set, get) => ({
 
   exportState() {
     const state = get();
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { exportState: _fn, importStateFromFile: _fn2, ...rest } = state as StoreState;
     void _fn; void _fn2;
     exportState(rest as GameState);

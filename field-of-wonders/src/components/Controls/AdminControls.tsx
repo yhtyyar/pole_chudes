@@ -7,6 +7,14 @@ import {
   Pause, Play, Timer, Unlock, RotateCcw,
 } from 'lucide-react';
 
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color: 'var(--color-text-muted)' }}>
+      {children}
+    </p>
+  );
+}
+
 export function AdminControls() {
   const turn         = useGameStore((s) => s.turn);
   const gameStatus   = useGameStore((s) => s.gameStatus);
@@ -25,14 +33,6 @@ export function AdminControls() {
   const [expanded, setExpanded]         = useState(true);
 
   const isPlaying = gameStatus === 'playing' || gameStatus === 'final';
-
-  function SectionLabel({ children }: { children: React.ReactNode }) {
-    return (
-      <p className="text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color: 'var(--color-text-muted)' }}>
-        {children}
-      </p>
-    );
-  }
 
   return (
     <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--color-panel)', borderColor: 'var(--color-border)' }}>

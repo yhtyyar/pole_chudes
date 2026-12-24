@@ -22,12 +22,15 @@ export function LetterInput() {
     }
   }, [isActive, wordMode]);
 
-  useEffect(() => {
+  // Reset word mode when the input phase ends (state adjusted during render, not in an effect).
+  const [wasActive, setWasActive] = useState(isActive);
+  if (wasActive !== isActive) {
+    setWasActive(isActive);
     if (!isActive) {
       setPendingWord('');
       setWordMode(false);
     }
-  }, [isActive]);
+  }
 
   if (!isActive) return null;
 

@@ -11,7 +11,7 @@ import { AdminControls } from '../components/Controls/AdminControls';
 import { useTimer } from '../hooks/useTimer';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { resumeAudio } from '../utils/sounds';
-import { useTheme } from '../context/ThemeContext';
+import { useTheme } from '../context/useTheme';
 import { downloadLog, saveLogToFile } from '../utils/gameLogger';
 
 export function Game() {
@@ -214,6 +214,8 @@ export function Game() {
               <motion.div
                 key={player.id}
                 layout
+                data-testid={`player-card-${idx}`}
+                aria-current={isActive ? 'true' : undefined}
                 className="relative flex flex-col justify-between px-3 py-2 rounded-xl border flex-shrink-0 transition-all duration-300 overflow-hidden"
                 style={{
                   minWidth: Math.max(110, player.name.length * 9 + 56),
@@ -289,6 +291,7 @@ export function Game() {
                 {/* Bottom: score */}
                 <div className="flex items-end justify-between gap-1">
                   <span
+                    data-testid="player-score"
                     className="text-base font-black tabular-nums leading-none"
                     style={{ color: isBankrupt ? '#ef4444' : '#f5c542' }}
                   >
@@ -336,6 +339,7 @@ export function Game() {
           {currentPlayer && gameStatus === 'playing' && (
             <motion.div
               key={currentPlayer.id}
+              data-testid="current-player"
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
               className="rounded-xl px-4 py-3 border"

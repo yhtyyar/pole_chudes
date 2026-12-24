@@ -4,35 +4,19 @@
  * Test design techniques:
  *  - State Transition: timerRunning=false → running → paused → 0 → auto-advance
  *  - Boundary Value Analysis: timer at 1 (triggers expiry), timer at 20 (max/reset)
+ *
+ * Time is controlled with page.clock (the `frozenClock` fixture), so every
+ * value is exact and no test waits for real seconds.
  */
-import { test, expect, injectGameState, makePlayingState } from '../fixtures/index';
-import { GamePage } from '../pages/GamePage';
+import { test, expect, makePlayingState } from '../fixtures/index';
 
-/** State with timer running in input phase */
-function makeTimerRunningState(timer = 20): string {
+/** Input phase with the given timer value */
+function timerState(timer: number, timerRunning: boolean): string {
   return makePlayingState({
     turn: {
       currentPlayerIndex: 0,
       timer,
-      timerRunning: true,
-      sector: { type: 'points', value: 200 },
-      drumSpinning: false,
-      phase: 'input',
-      pendingLetter: '',
-      extraTurn: false,
-      bankAmount: 0,
-      lastWrongLetter: '',
-    },
-  });
-}
-
-/** State with timer paused (running=false) in input phase */
-function makeTimerPausedState(timer = 10): string {
-  return makePlayingState({
-    turn: {
-      currentPlayerIndex: 0,
-      timer,
-      timerRunning: false,
+      timerRunning,
       sector: { type: 'points', value: 200 },
       drumSpinning: false,
       phase: 'input',
@@ -45,136 +29,99 @@ function makeTimerPausedState(timer = 10): string {
 }
 
 test.describe('Timer — display', () => {
-  test('timer shows 20 in spin phase', async ({ page }) => {
-    await page.goto('/');
-    await injectGameState(page, makePlayingState());
-    const game = new GamePage(page);
-    const value = await game.timerValue();
-    expect(value).toBe(20);
+  test('timer shows 20 in spin phase', async ({ playingGame }) => {
+    await expect(playingGame.timerDisplay).toHaveText('20');
   });
 
-  test('timer display is visible in input phase', async ({ page }) => {
-    await page.goto('/');
-    await injectGameState(page, makeTimerRunningState(12));
-    const game = new GamePage(page);
-    await expect(game.timerDisplay).toBeVisible();
-    const value = await game.timerValue();
-    expect(value).toBe(12);
+  test('timer display shows the saved value in input phase', async ({ frozenClock: _, loadGame }) => {
+    const game = await loadGame(timerState(12, true));
+    await expect(game.timerDisplay).toHaveText('12');
   });
 
-  test('BVA: timer at 1 second is displayed correctly', async ({ page }) => {
-    await page.goto('/');
-    await injectGameState(page, makeTimerRunningState(1));
-    const game = new GamePage(page);
-    const value = await game.timerValue();
-    expect(value).toBeLessThanOrEqual(1);
+  test('BVA: timer at 1 second is displayed correctly', async ({ frozenClock: _, loadGame }) => {
+    const game = await loadGame(timerState(1, true));
+    await expect(game.timerDisplay).toHaveText('1');
   });
 });
 
 test.describe('Timer — admin controls (AdminControls panel)', () => {
-  test('Pause button stops the timer', async ({ page }) => {
-    await page.goto('/');
-    await injectGameState(page, makeTimerRunningState(14));
-    // Admin controls → Пауза button (timer is running)
-    const pauseBtn = page.getByRole('button', { name: /Пауза/i }).first();
-    await expect(pauseBtn).toBeVisible({ timeout: 5000 });
-    const before = await new GamePage(page).timerValue();
-    await pauseBtn.click();
-    // After pause, timer should not decrease
-    await page.waitForTimeout(1500);
-    const after = await new GamePage(page).timerValue();
-    // Allow 1 tick difference
-    expect(after).toBeGreaterThanOrEqual(before - 1);
+  test('Pause button stops the timer', async ({ frozenClock, loadGame }) => {
+    const game = await loadGame(timerState(14, true));
+    await game.pauseTimerBtn.click();
+    await frozenClock.runFor(3000);
+    await expect(game.timerDisplay).toHaveText('14');
   });
 
-  test('Resume button in admin panel re-starts timer from current value', async ({ page }) => {
-    await page.goto('/');
-    await injectGameState(page, makeTimerPausedState(8));
-    // Timer is paused at 8 — resume button visible
-    const resumeBtn = page.getByRole('button', { name: /Продолжить/i }).first();
-    await expect(resumeBtn).toBeVisible({ timeout: 5000 });
-    await resumeBtn.click();
-    // Timer should now be counting down from 8
-    await page.waitForTimeout(2000);
-    const value = await new GamePage(page).timerValue();
-    expect(value).toBeLessThan(8);
+  test('Resume button in admin panel re-starts timer from current value', async ({ frozenClock, loadGame }) => {
+    const game = await loadGame(timerState(8, false));
+    await game.resumeTimerBtn.click();
+    await frozenClock.runFor(2000);
+    await expect(game.timerDisplay).toHaveText('6');
   });
 
-  test('Reset timer button (↺) resets to 20', async ({ page }) => {
-    await page.goto('/');
-    await injectGameState(page, makeTimerPausedState(5));
-    // Reset button in admin panel
-    const resetBtn = page.getByTitle('Сбросить таймер до 20 секунд');
-    await expect(resetBtn).toBeVisible({ timeout: 5000 });
-    await resetBtn.click();
-    const value = await new GamePage(page).timerValue();
-    expect(value).toBe(20);
+  test('Reset timer button (↺) resets to 20 and stays paused', async ({ frozenClock, loadGame }) => {
+    const game = await loadGame(timerState(5, false));
+    await game.resetTimerBtn.click();
+    await expect(game.timerDisplay).toHaveText('20');
+    await frozenClock.runFor(2000);
+    await expect(game.timerDisplay).toHaveText('20');
   });
 
-  test('+10 seconds button extends timer by 10', async ({ page }) => {
-    await page.goto('/');
-    await injectGameState(page, makeTimerPausedState(5));
-    const extendBtn = page.getByTitle('Добавить 10 секунд к таймеру');
-    await expect(extendBtn).toBeVisible({ timeout: 5000 });
-    await extendBtn.click();
-    const value = await new GamePage(page).timerValue();
-    expect(value).toBe(15); // 5 + 10 = 15
+  test('+10 seconds button extends timer by 10', async ({ loadGame }) => {
+    const game = await loadGame(timerState(5, false));
+    await game.extendTimerBtn.click();
+    await expect(game.timerDisplay).toHaveText('15');
   });
 
-  test('Start timer button runs from 20', async ({ page }) => {
-    await page.goto('/');
-    await injectGameState(page, makeTimerPausedState(20));
-    const startBtn = page.getByTitle('Запустить таймер с 20 секунд');
-    await expect(startBtn).toBeVisible({ timeout: 5000 });
-    await startBtn.click();
-    await page.waitForTimeout(2000);
-    const value = await new GamePage(page).timerValue();
-    expect(value).toBeLessThan(20);
+  test('Start timer button runs from 20', async ({ frozenClock, loadGame }) => {
+    const game = await loadGame(timerState(7, false));
+    await game.startTimerBtn.click();
+    await expect(game.timerDisplay).toHaveText('20');
+    await frozenClock.runFor(2000);
+    await expect(game.timerDisplay).toHaveText('18');
   });
 });
 
 test.describe('Timer — inline controls (Timer component, input phase)', () => {
-  test('Pause button in Timer component pauses countdown', async ({ page }) => {
-    await page.goto('/');
-    await injectGameState(page, makeTimerRunningState(14));
-    // Timer component shows ⏸ Пауза when running
-    const pauseBtn = page.locator('button', { hasText: 'Пауза' }).first();
-    await expect(pauseBtn).toBeVisible({ timeout: 5000 });
-    const before = await new GamePage(page).timerValue();
-    await pauseBtn.click();
-    await page.waitForTimeout(1500);
-    const after = await new GamePage(page).timerValue();
-    expect(after).toBeGreaterThanOrEqual(before - 1);
+  test('Pause button in Timer component pauses countdown', async ({ frozenClock, loadGame }) => {
+    const game = await loadGame(timerState(14, true));
+    await game.inlinePauseBtn.click();
+    await frozenClock.runFor(3000);
+    await expect(game.timerDisplay).toHaveText('14');
   });
 
-  test('Escape key pauses timer', async ({ page }) => {
-    await page.goto('/');
-    await injectGameState(page, makeTimerRunningState(14));
+  test('Escape key pauses timer', async ({ frozenClock, loadGame, page }) => {
+    const game = await loadGame(timerState(14, true));
+    await expect(game.inlinePauseBtn).toBeVisible();
     await page.keyboard.press('Escape');
-    // Paused: the inline control switches from "Pause" to "Resume"
-    await expect(page.getByRole('button', { name: '▶ Продолжить' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '⏸ Пауза' })).toHaveCount(0);
+    await expect(game.inlineResumeBtn).toBeVisible();
+    await expect(game.inlinePauseBtn).toHaveCount(0);
+    await frozenClock.runFor(3000);
+    await expect(game.timerDisplay).toHaveText('14');
   });
 
-  test('Escape resumes a timer paused at the full 20 seconds', async ({ page }) => {
-    await page.goto('/');
-    await injectGameState(page, makeTimerPausedState(20));
-    const game = new GamePage(page);
-    await expect(game.timerDisplay).toHaveText('20');
+  test('Escape resumes a timer paused at the full 20 seconds', async ({ frozenClock, loadGame, page }) => {
+    const game = await loadGame(timerState(20, false));
+    await expect(game.inlineResumeBtn).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect.poll(() => game.timerValue(), { timeout: 5_000 }).toBeLessThan(20);
+    await expect(game.inlinePauseBtn).toBeVisible();
+    await frozenClock.runFor(1000);
+    await expect(game.timerDisplay).toHaveText('19');
   });
 });
 
 test.describe('Timer — expiry behavior', () => {
-  test('BVA: timer expires at 0 → spin button becomes enabled again', async ({ page }) => {
-    await page.goto('/');
-    // Set timer to 1 so it expires quickly
-    await injectGameState(page, makeTimerRunningState(1));
-    const game = new GamePage(page);
-    // Wait for timer to expire (1s tick + 2s auto-advance)
-    await page.waitForTimeout(4000);
-    // After auto-advance, turn resets to spin phase
-    await expect(game.spinDrumBtn).toBeEnabled({ timeout: 5000 });
+  test('BVA: timer expires at 0 → turn passes to the next player after 2 s', async ({ frozenClock, loadGame }) => {
+    const game = await loadGame(timerState(1, true));
+    await expect(game.timerDisplay).toHaveText('1');
+
+    await frozenClock.runFor(1000);
+    await expect(game.timerDisplay).toHaveText('0');
+    await expect(game.spinDrumBtn).toBeDisabled();
+
+    await frozenClock.runFor(2000);
+    await expect(game.spinDrumBtn).toBeEnabled();
+    await expect(game.currentPlayer).toContainText('Игрок 2');
+    await expect(game.timerDisplay).toHaveText('20');
   });
 });

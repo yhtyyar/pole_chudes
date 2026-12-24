@@ -5,175 +5,109 @@
  *  - State Transition: playing → roundComplete → nextRound / final / gameComplete
  *  - Use Case Testing: multi-round game progression, final round flow
  */
-import { test, expect, injectGameState, makePlayingState, makeRoundCompleteState, makeGameCompleteState } from '../fixtures/index';
-import { GamePage } from '../pages/GamePage';
-import { FinalPage } from '../pages/FinalPage';
+import { test, expect, makePlayingState, makeRoundCompleteState, makeGameCompleteState } from '../fixtures/index';
+
+/** Last regular round just completed, a final round with `finalWord` is next. */
+function lastRoundCompleteState(finalWord: string): string {
+  const state = JSON.parse(makeRoundCompleteState());
+  state.config.rounds = [
+    { id: 0, word: 'СЛОВО', question: 'Q1', completed: true, isFinal: false },
+    { id: 1, word: finalWord, question: 'QF', completed: false, isFinal: true },
+  ];
+  state.currentRound = 0;
+  return JSON.stringify(state);
+}
 
 test.describe('Round complete overlay', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-    await injectGameState(page, makeRoundCompleteState());
+  test('round complete overlay is visible', async ({ loadGame }) => {
+    const game = await loadGame(makeRoundCompleteState());
+    await expect(game.roundCompleteOverlay).toBeVisible();
   });
 
-  test('round complete overlay is visible', async ({ page }) => {
-    const game = new GamePage(page);
-    await expect(game.roundCompleteOverlay).toBeVisible({ timeout: 5000 });
+  test('next round button is visible (more rounds available)', async ({ loadGame }) => {
+    const game = await loadGame(makeRoundCompleteState());
+    await expect(game.nextRoundBtn).toBeVisible();
   });
 
-  test('next round button is visible (more rounds available)', async ({ page }) => {
-    const game = new GamePage(page);
-    await expect(game.nextRoundBtn).toBeVisible({ timeout: 3000 });
-  });
-
-  test('clicking next round dismisses overlay and shows new board', async ({ page }) => {
-    const game = new GamePage(page);
+  test('clicking next round dismisses overlay and shows new board', async ({ loadGame }) => {
+    const game = await loadGame(makeRoundCompleteState());
     await game.nextRoundBtn.click();
-    await expect(game.roundCompleteOverlay).toBeHidden({ timeout: 5000 });
-    await expect(game.board).toBeVisible();
+    await expect(game.roundCompleteOverlay).toBeHidden();
+    await expect(game.cells).toHaveCount(3); // МИР
   });
 
-  test('next round resets board cells to unrevealed', async ({ page }) => {
-    const game = new GamePage(page);
+  test('next round resets board cells to unrevealed', async ({ loadGame }) => {
+    const game = await loadGame(makeRoundCompleteState());
+    await expect(game.revealedCells).toHaveCount(5);
     await game.nextRoundBtn.click();
-    await page.waitForTimeout(500);
-    const revealed = await game.revealedCount();
-    expect(revealed).toBe(0);
+    await expect(game.cells).toHaveCount(3);
+    await expect(game.revealedCells).toHaveCount(0);
   });
 });
 
 test.describe('Final round transition', () => {
-  test('start final button appears after last regular round completes', async ({ page }) => {
-    await page.goto('/');
-    // Inject round-complete state where it's the last regular round and final round exists
-    const state = JSON.parse(makeRoundCompleteState());
-    // Make this the last regular round (only 1 regular + 1 final)
-    state.config.rounds = [
-      { id: 0, word: 'СЛОВО', question: 'Q1', completed: true, isFinal: false },
-      { id: 1, word: 'ФИНАЛ', question: 'QF', completed: false, isFinal: true },
-    ];
-    state.currentRound = 0;
-    await injectGameState(page, JSON.stringify(state));
-    const game = new GamePage(page);
-    await expect(game.startFinalBtn).toBeVisible({ timeout: 5000 });
+  test('start final button appears after last regular round completes', async ({ loadGame }) => {
+    const game = await loadGame(lastRoundCompleteState('ФИНАЛ'));
+    await expect(game.startFinalBtn).toBeVisible();
+    await expect(game.nextRoundBtn).toHaveCount(0);
   });
 
-  test('clicking start final loads the final word on the board', async ({ page }) => {
-    await page.goto('/');
-    const state = JSON.parse(makeRoundCompleteState());
-    state.config.rounds = [
-      { id: 0, word: 'СЛОВО', question: 'Q1', completed: true, isFinal: false },
-      { id: 1, word: 'ФИНАЛ', question: 'QF', completed: false, isFinal: true },
-    ];
-    state.currentRound = 0;
-    await injectGameState(page, JSON.stringify(state));
-    const game = new GamePage(page);
-    await game.startFinalBtn.click();
-    // Final board should have 5 cells (ФИНАЛ)
-    await page.waitForTimeout(500);
-    const cells = await game.totalCells();
-    expect(cells).toBe(5);
-  });
-
-  test('final round word in board matches config final word', async ({ page }) => {
-    await page.goto('/');
-    const state = JSON.parse(makeRoundCompleteState());
-    state.config.rounds = [
-      { id: 0, word: 'СЛОВО', question: 'Q1', completed: true, isFinal: false },
-      { id: 1, word: 'ПОБЕДА', question: 'QF', completed: false, isFinal: true },
-    ];
-    state.currentRound = 0;
-    await injectGameState(page, JSON.stringify(state));
-    const game = new GamePage(page);
-    await game.startFinalBtn.click();
-    await page.waitForTimeout(500);
-    const cells = await game.totalCells();
-    expect(cells).toBe(6); // ПОБЕДА = 6 letters
-  });
+  for (const finalWord of ['ФИНАЛ', 'ПОБЕДА']) {
+    test(`clicking start final loads the configured final word (${finalWord}) on the board`, async ({ loadGame }) => {
+      const game = await loadGame(lastRoundCompleteState(finalWord));
+      await game.startFinalBtn.click();
+      await expect(game.cells).toHaveCount(finalWord.length);
+      await expect(game.revealedCells).toHaveCount(0);
+    });
+  }
 });
 
 test.describe('Game complete → Final page', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-    await injectGameState(page, makeGameCompleteState());
+  test.beforeEach(async ({ loadGame }) => {
+    await loadGame(makeGameCompleteState());
   });
 
-  test('final page is visible after game complete state', async ({ page }) => {
-    const finalPage = new FinalPage(page);
-    await expect(finalPage.finalPage).toBeVisible({ timeout: 5000 });
+  test('final page shows the winner of the final', async ({ finalPage }) => {
+    await expect(finalPage.finalPage).toBeVisible();
+    await expect(finalPage.winnerCard).toContainText('Игрок 1');
+    await expect(finalPage.winnerCard).toContainText('1500 очков');
   });
 
-  test('final page shows congratulations heading', async ({ page }) => {
-    await expect(page.locator('h1', { hasText: 'Поздравляем' })).toBeVisible({ timeout: 5000 });
+  test('final page shows congratulations heading', async ({ finalPage }) => {
+    await expect(finalPage.heading).toHaveText('Поздравляем!');
   });
 
-  test('"New game" button navigates back to setup', async ({ page }) => {
-    const finalPage = new FinalPage(page);
-    await finalPage.waitForVisible();
-    await finalPage.clickNewGame();
-    await expect(page.getByTestId('setup-page')).toBeVisible({ timeout: 8000 });
+  test('"New game" button navigates back to setup', async ({ finalPage, page }) => {
+    await finalPage.newGameBtn.click();
+    await expect(page.getByTestId('setup-page')).toBeVisible();
+    await expect(finalPage.finalPage).toHaveCount(0);
   });
 
-  test('"Repeat game" button loads a new game with same config', async ({ page }) => {
-    const finalPage = new FinalPage(page);
-    await finalPage.waitForVisible();
-    await finalPage.clickRepeatGame();
-    // Should go to playing game with board
-    await expect(page.getByTestId('board')).toBeVisible({ timeout: 8000 });
+  test('"Repeat game" button loads a new game with same config', async ({ finalPage, gamePage }) => {
+    await finalPage.repeatGameBtn.click();
+    await expect(gamePage.cells).toHaveCount(5);
+    await expect(gamePage.revealedCells).toHaveCount(0);
+    await expect(gamePage.playerScores).toHaveText(['0', '0']);
   });
 });
 
 test.describe('Multi-round progression (State Transition)', () => {
-  test('complete 2 regular rounds in sequence via admin reveal', async ({ page }) => {
-    await page.goto('/');
-    const state = {
-      meta: { version: '1.0.0', createdAt: Date.now(), lastSaved: Date.now() },
-      config: {
-        groups: ['Г1', 'Г2'],
-        rounds: [
-          { id: 0, word: 'МИР', question: 'Слово, означающее покой', completed: false, isFinal: false },
-          { id: 1, word: 'ДОМ', question: 'Место где живут люди', completed: false, isFinal: false },
-          { id: 2, word: 'МЯЧ', question: 'Финальный вопрос', completed: false, isFinal: true },
-        ],
-        playerNames: [['П1', 'П2'], ['П3', 'П4']], playersPerGroup: [2, 2],
-      },
-      currentRound: 0,
-      players: [
-        { id: 'g1p1', name: 'П1', group: 1, score: 0, roundScore: 0, isWinner: false, isBankrupt: false },
-        { id: 'g1p2', name: 'П2', group: 1, score: 0, roundScore: 0, isWinner: false, isBankrupt: false },
-        { id: 'g2p1', name: 'П3', group: 2, score: 0, roundScore: 0, isWinner: false, isBankrupt: false },
-        { id: 'g2p2', name: 'П4', group: 2, score: 0, roundScore: 0, isWinner: false, isBankrupt: false },
-      ],
-      board: { word: 'МИР', revealed: [false, false, false] },
-      turn: {
-        currentPlayerIndex: 0, timer: 30, timerRunning: false,
-        sector: { type: 'points', value: 100 },
-        drumSpinning: false, phase: 'spin',
-        pendingLetter: '', extraTurn: false, bankAmount: 0, lastWrongLetter: '',
-      },
-      gameStatus: 'playing',
-      questionVisible: true,
-      muted: true, volume: 0.8, bgMusicEnabled: false, bgMusicVolume: 0.4,
-    };
-    await injectGameState(page, JSON.stringify(state));
-    const game = new GamePage(page);
+  test('complete a regular round via admin reveal and move to the next one', async ({ loadGame, page }) => {
+    const state = JSON.parse(makePlayingState());
+    state.config.rounds = [
+      { id: 0, word: 'МИР', question: 'Слово, означающее покой', completed: false, isFinal: false },
+      { id: 1, word: 'ДОМ', question: 'Место где живут люди', completed: false, isFinal: false },
+      { id: 2, word: 'МЯЧ', question: 'Финальный вопрос', completed: false, isFinal: true },
+    ];
+    state.board = { word: 'МИР', revealed: [false, false, false] };
+    const game = await loadGame(JSON.stringify(state));
 
-    // Round 1: use admin reveal to reveal all letters of МИР
-    await game.revealLetter('М');
-    await page.waitForTimeout(300);
-    await game.revealLetter('И');
-    await page.waitForTimeout(300);
-    await game.revealLetter('Р');
-    await page.waitForTimeout(1000);
+    for (const letter of ['М', 'И', 'Р']) await game.revealLetter(letter);
+    await expect(game.roundCompleteOverlay).toBeVisible();
 
-    // Round complete overlay should appear
-    await expect(game.roundCompleteOverlay).toBeVisible({ timeout: 5000 });
-
-    // Click next round
     await game.nextRoundBtn.click();
-    await page.waitForTimeout(800);
-
-    // Round 2 board should have 3 cells (ДОМ)
-    const cells = await game.totalCells();
-    expect(cells).toBe(3);
+    await expect(page.getByText('Место где живут люди')).toBeVisible();
+    await expect(game.cells).toHaveCount(3);
+    await expect(game.revealedCells).toHaveCount(0);
   });
 });
