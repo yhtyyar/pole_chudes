@@ -1,9 +1,12 @@
 name: Deploy to GitHub Pages
 
+# Runs only after the E2E workflow finished for a push to main, and deploys only if it passed.
+# To redeploy, re-run the E2E run or this run from the Actions tab.
 on:
-  push:
+  workflow_run:
+    workflows: [E2E]
+    types: [completed]
     branches: [main, master]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,19 +15,23 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false # a skipped or failed run must not cancel a live deployment
 
 jobs:
   build:
+    # `event == 'push'` keeps pull requests (including a fork's own `main`) from deploying.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }} # the commit E2E tested
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: field-of-wonders/.nvmrc
           cache: npm
           cache-dependency-path: field-of-wonders/package-lock.json
 
@@ -32,11 +39,7 @@ jobs:
         working-directory: field-of-wonders
         run: npm ci
 
-      - name: Run tests
-        working-directory: field-of-wonders
-        run: npm test
-
-      - name: Build
+      - name: Build (unit tests + typecheck + bundle)
         working-directory: field-of-wonders
         run: npm run build
 
